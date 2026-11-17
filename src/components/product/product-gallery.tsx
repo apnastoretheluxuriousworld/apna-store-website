@@ -3,17 +3,51 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Expand, Play } from "lucide-react";
+import { m } from "motion/react";
 import { CategoryIcon } from "@/components/brand/category-icon";
 import { MediaLightbox } from "@/components/reviews/media-viewer";
 import type { ProductMedia } from "@/lib/data/products";
 import { cn } from "@/lib/utils";
 import { ShareButton } from "./share-button";
+import { useVariantChoice } from "./variant-choice";
+
+/**
+ * Which photos to show: the picked variant's own (its colour) followed by the
+ * shared ones. With nothing picked, or a variant without photos of its own
+ * (a size), the shared photos — or, if there are none, everything.
+ */
+function visibleMedia(media: ProductMedia[], variantId: string | null) {
+  const shared = media.filter((x) => !x.variantId);
+  const own = variantId ? media.filter((x) => x.variantId === variantId) : [];
+  if (own.length) return [...own, ...shared];
+  return shared.length ? shared : media;
+}
 
 /**
  * Product photos & videos. Swipe (phones) or arrows/thumbnails (desktop);
  * tap the main image to open the full-screen viewer. Videos play muted inline.
  */
 export function ProductGallery({ media, name, categorySlug }: { media: ProductMedia[]; name: string; categorySlug: string }) {
+  const { selected } = useVariantChoice();
+  const shown = visibleMedia(media, selected?.id ?? null);
+  // A new set of photos starts again from the first one.
+  const setKey = shown.map((x) => x.url).join("|");
+  // Fade only when the colour changes, never on the first paint (that's the page's main image).
+  const [firstKey] = useState(setKey);
+  return <GalleryView key={setKey} media={shown} name={name} categorySlug={categorySlug} fadeIn={setKey !== firstKey} />;
+}
+
+function GalleryView({
+  media,
+  name,
+  categorySlug,
+  fadeIn,
+}: {
+  media: ProductMedia[];
+  name: string;
+  categorySlug: string;
+  fadeIn: boolean;
+}) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
@@ -37,7 +71,7 @@ export function ProductGallery({ media, name, categorySlug }: { media: ProductMe
 
   return (
     <div className="lg:flex lg:flex-row-reverse lg:gap-4">
-      <div className="relative min-w-0 flex-1">
+      <m.div className="relative min-w-0 flex-1" initial={fadeIn ? { opacity: 0.35 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
         <div
           ref={track}
           onScroll={(e) => {
@@ -101,7 +135,7 @@ export function ProductGallery({ media, name, categorySlug }: { media: ProductMe
           <Expand className="size-4" strokeWidth={1.5} />
         </span>
         <ShareButton name={name} className="absolute top-3 right-3 z-10" />
-      </div>
+      </m.div>
 
       {media.length > 1 && (
         <div className="mt-3 flex gap-2 overflow-x-auto px-4 scrollbar-none sm:px-0 lg:mt-0 lg:w-20 lg:flex-col lg:overflow-visible">

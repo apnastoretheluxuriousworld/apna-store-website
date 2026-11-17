@@ -55,6 +55,7 @@ export function ProductCard({ product }: { product: StoreProduct }) {
             <s className="text-[0.7rem] font-normal text-mute">{formatPrice(product.compareAtPrice)}</s>
           )}
         </p>
+        <ColourDots product={product} />
         {product.rating != null && (
           <div className="mt-1 flex items-center gap-1 text-[0.65rem] text-stone">
             <div className="flex text-gold-400" aria-label={`Rated ${product.rating} out of 5`}>
@@ -77,5 +78,21 @@ export function ProductCard({ product }: { product: StoreProduct }) {
         </div>
       </div>
     </article>
+  );
+}
+
+/** Colours with their own photos, as tiny thumbnails ("+2" past the first four). */
+function ColourDots({ product }: { product: StoreProduct }) {
+  const colours = product.variants.filter((v) => v.image);
+  if (colours.length < 2) return null;
+  return (
+    <div className="mt-1.5 flex items-center gap-1" aria-label={`${colours.length} colours`}>
+      {colours.slice(0, 4).map((v) => (
+        <span key={v.id} title={v.label} className="relative size-4 overflow-hidden rounded-full border border-gold-500/30 bg-ink-950">
+          <Image src={v.image!} alt="" fill sizes="16px" className="object-cover" />
+        </span>
+      ))}
+      {colours.length > 4 && <span className="text-[0.6rem] text-stone">+{colours.length - 4}</span>}
+    </div>
   );
 }

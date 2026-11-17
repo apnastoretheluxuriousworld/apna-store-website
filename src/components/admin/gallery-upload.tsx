@@ -28,12 +28,15 @@ export function GalleryUpload({
   folder = "products",
   max = 12,
   invalid,
+  compact,
 }: {
   value: GalleryImage[];
   onChange: (next: GalleryImage[]) => void;
   folder?: UploadFolder;
   max?: number;
   invalid?: boolean;
+  /** Smaller tiles, for a gallery inside a form row (a variant's photos). */
+  compact?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -115,7 +118,7 @@ export function GalleryUpload({
       <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={value.map((i) => i.url)} strategy={rectSortingStrategy}>
           <ul
-            className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
+            className={cn("grid gap-2", compact ? "grid-cols-4 sm:grid-cols-6 lg:grid-cols-8" : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6")}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();

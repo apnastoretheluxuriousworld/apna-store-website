@@ -112,21 +112,13 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
         pid = created.id;
       }
 
-      // Images: replace the ordered list (nothing else references image rows).
+      // Read before the variant sync: removing a variant also removes its photo rows (cascade).
       const oldImages = await tx
         .select({ url: s.productImages.url })
         .from(s.productImages)
         .where(eq(s.productImages.productId, pid));
-      const keep = new Set(images.map((i) => i.url));
-      removedImages = oldImages.map((i) => i.url).filter((u) => !keep.has(u));
-      await tx.delete(s.productImages).where(eq(s.productImages.productId, pid));
-      if (images.length) {
-        await tx.insert(s.productImages).values(
-          images.map((img, i) => ({ productId: pid!, url: img.url, alt: img.alt || null, sortOrder: i })),
-        );
-      }
 
-      // Variants: sync by id — order items reference variant ids, so keep them stable.
+      // Variants first (photos point at them): sync by id — order items reference variant ids, so keep them stable.
       const existing = await tx
         .select({ id: s.productVariants.id })
         .from(s.productVariants)
@@ -140,6 +132,7 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
             ? and(eq(s.productVariants.productId, pid), notInArray(s.productVariants.id, keptIds))
             : eq(s.productVariants.productId, pid),
         );
+      const variantIds: string[] = [];
       for (const [i, v] of variants.entries()) {
         const values = { label: v.label, sku: v.sku || null, priceOverride: v.priceOverride, stock: v.stock, sortOrder: i };
         if (v.id && existingIds.has(v.id)) {
@@ -147,9 +140,29 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
             .update(s.productVariants)
             .set(values)
             .where(and(eq(s.productVariants.id, v.id), eq(s.productVariants.productId, pid)));
+          variantIds.push(v.id);
         } else {
-          await tx.insert(s.productVariants).values({ ...values, productId: pid });
+          const [created] = await tx
+            .insert(s.productVariants)
+            .values({ ...values, productId: pid })
+            .returning({ id: s.productVariants.id });
+          variantIds.push(created.id);
         }
+      }
+
+      // Photos: replace the ordered list (nothing else references image rows).
+      // Shared photos first, then each variant's, with one running sort order.
+      const ordered = [
+        ...images.map((img) => ({ ...img, variantId: null as string | null })),
+        ...variants.flatMap((v, i) => v.images.map((img) => ({ ...img, variantId: variantIds[i] }))),
+      ];
+      const keep = new Set(ordered.map((i) => i.url));
+      removedImages = oldImages.map((i) => i.url).filter((u) => !keep.has(u));
+      await tx.delete(s.productImages).where(eq(s.productImages.productId, pid));
+      if (ordered.length) {
+        await tx.insert(s.productImages).values(
+          ordered.map((img, i) => ({ productId: pid!, variantId: img.variantId, url: img.url, alt: img.alt || null, sortOrder: i })),
+        );
       }
       return pid;
     });

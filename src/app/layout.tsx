@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Montserrat } from "next/font/google";
 import localFont from "next/font/local";
 import { site } from "@/lib/site";
 import { SPLASH_GATE } from "@/components/brand/splash-gate";
+import { CSS_GUARD } from "@/components/css-guard";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -96,6 +97,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* Must run before the first paint: decides whether the brand splash shows (components/brand/brand-splash.tsx). */}
         <script dangerouslySetInnerHTML={{ __html: SPLASH_GATE }} />
+        {/* Reloads once if the stylesheet failed to load (old tab after a deploy, network blip). */}
+        <script dangerouslySetInnerHTML={{ __html: CSS_GUARD }} />
       </head>
       <body className="min-h-dvh">{children}</body>
     </html>

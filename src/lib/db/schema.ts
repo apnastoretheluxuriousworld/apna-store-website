@@ -220,12 +220,15 @@ export const productImages = pgTable(
     productId: uuid()
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
+    /** Set = this photo shows only when that variant (e.g. a colour) is picked; null = shown for every variant. */
+    variantId: uuid().references(() => productVariants.id, { onDelete: "cascade" }),
     url: text().notNull(),
     storageKey: text(), // object key in the bucket, for deletes
     alt: text(),
+    /** One order across the whole product: shared photos first, then each variant's in variant order. */
     sortOrder: sortOrder(),
   },
-  (t) => [index().on(t.productId, t.sortOrder)],
+  (t) => [index().on(t.productId, t.sortOrder), index().on(t.variantId)],
 ).enableRLS();
 
 export const productVariants = pgTable(

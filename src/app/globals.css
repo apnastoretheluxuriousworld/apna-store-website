@@ -43,6 +43,8 @@
 
 :root {
   --bottom-bar-h: 4.25rem;
+  /* Read by CSS_GUARD (components/css-guard.ts): proves this stylesheet applied. */
+  --css-ok: 1;
   color-scheme: dark;
 }
 

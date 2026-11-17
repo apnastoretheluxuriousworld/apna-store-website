@@ -7,6 +7,7 @@ import { Reveal, RevealGroup, RevealItem } from "@/components/motion/reveal";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductPurchase } from "@/components/product/product-purchase";
+import { VariantChoiceProvider } from "@/components/product/variant-choice";
 import { ProductReviews } from "@/components/reviews/product-reviews";
 import { Stars } from "@/components/reviews/stars";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -89,77 +90,79 @@ async function ProductContent({ params }: { params: Params }) {
           <span className="truncate text-stone">{product.name}</span>
         </nav>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
-          <div className="lg:sticky lg:top-28 lg:self-start">
-            <ProductGallery media={product.media} name={product.name} categorySlug={product.categorySlug} />
-          </div>
-
-          <div className="px-4 lg:px-0 lg:pt-2">
-            <Link href={`/shop/${product.categorySlug}`} className="eyebrow hover:text-gold-300">
-              {product.categoryName}
-            </Link>
-            <h1 className="mt-2 font-serif text-3xl leading-tight font-light text-ivory lg:text-5xl">{product.name}</h1>
-            {product.rating != null && product.reviewCount > 0 && (
-              <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-xs text-stone hover:text-gold-300">
-                <Stars rating={product.rating} size="size-3" />
-                {product.rating.toFixed(1)} · {product.reviewCount} {product.reviewCount === 1 ? "review" : "reviews"}
-              </a>
-            )}
-
-            <div className="mt-5">
-              <ProductPurchase product={product} whatsappUrl={info.whatsappUrl} />
+        <VariantChoiceProvider variants={product.variants}>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <ProductGallery media={product.media} name={product.name} categorySlug={product.categorySlug} />
             </div>
 
-            <ul className="mt-6 grid grid-cols-2 gap-2">
-              {promises.map(({ Icon, text, href }) => {
-                const body = (
-                  <>
-                    <Icon className="size-4 shrink-0 text-gold-400" strokeWidth={1.25} />
-                    <span>{text}</span>
-                  </>
-                );
-                return (
-                  <li key={text}>
-                    {href ? (
-                      <Link href={href} className="flex h-full items-start gap-2 rounded-lg border border-ink-600/60 p-3 text-[0.7rem] leading-snug text-stone hover:border-gold-500/40 hover:text-gold-300">
-                        {body}
-                      </Link>
-                    ) : (
-                      <span className="flex h-full items-start gap-2 rounded-lg border border-ink-600/60 p-3 text-[0.7rem] leading-snug text-stone">{body}</span>
+            <div className="px-4 lg:px-0 lg:pt-2">
+              <Link href={`/shop/${product.categorySlug}`} className="eyebrow hover:text-gold-300">
+                {product.categoryName}
+              </Link>
+              <h1 className="mt-2 font-serif text-3xl leading-tight font-light text-ivory lg:text-5xl">{product.name}</h1>
+              {product.rating != null && product.reviewCount > 0 && (
+                <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-xs text-stone hover:text-gold-300">
+                  <Stars rating={product.rating} size="size-3" />
+                  {product.rating.toFixed(1)} · {product.reviewCount} {product.reviewCount === 1 ? "review" : "reviews"}
+                </a>
+              )}
+
+              <div className="mt-5">
+                <ProductPurchase product={product} whatsappUrl={info.whatsappUrl} />
+              </div>
+
+              <ul className="mt-6 grid grid-cols-2 gap-2">
+                {promises.map(({ Icon, text, href }) => {
+                  const body = (
+                    <>
+                      <Icon className="size-4 shrink-0 text-gold-400" strokeWidth={1.25} />
+                      <span>{text}</span>
+                    </>
+                  );
+                  return (
+                    <li key={text}>
+                      {href ? (
+                        <Link href={href} className="flex h-full items-start gap-2 rounded-lg border border-ink-600/60 p-3 text-[0.7rem] leading-snug text-stone hover:border-gold-500/40 hover:text-gold-300">
+                          {body}
+                        </Link>
+                      ) : (
+                        <span className="flex h-full items-start gap-2 rounded-lg border border-ink-600/60 p-3 text-[0.7rem] leading-snug text-stone">{body}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {product.description && (
+                <section className="mt-8 border-t border-ink-600/50 pt-6">
+                  <h2 className="mb-3 text-[0.65rem] uppercase tracking-[0.25em] text-gold-500">Description</h2>
+                  <p className="text-sm leading-relaxed whitespace-pre-line text-stone">{product.description}</p>
+                </section>
+              )}
+
+              {(product.specs.length > 0 || product.sku) && (
+                <section className="mt-8 border-t border-ink-600/50 pt-6">
+                  <h2 className="mb-3 text-[0.65rem] uppercase tracking-[0.25em] text-gold-500">Details</h2>
+                  <dl className="divide-y divide-ink-600/40 text-sm">
+                    {product.specs.map((s) => (
+                      <div key={s.label} className="flex justify-between gap-6 py-2.5">
+                        <dt className="text-mute">{s.label}</dt>
+                        <dd className="text-right text-ivory">{s.value}</dd>
+                      </div>
+                    ))}
+                    {product.sku && (
+                      <div className="flex justify-between gap-6 py-2.5">
+                        <dt className="text-mute">SKU</dt>
+                        <dd className="text-right text-stone tabular-nums">{product.sku}</dd>
+                      </div>
                     )}
-                  </li>
-                );
-              })}
-            </ul>
-
-            {product.description && (
-              <section className="mt-8 border-t border-ink-600/50 pt-6">
-                <h2 className="mb-3 text-[0.65rem] uppercase tracking-[0.25em] text-gold-500">Description</h2>
-                <p className="text-sm leading-relaxed whitespace-pre-line text-stone">{product.description}</p>
-              </section>
-            )}
-
-            {(product.specs.length > 0 || product.sku) && (
-              <section className="mt-8 border-t border-ink-600/50 pt-6">
-                <h2 className="mb-3 text-[0.65rem] uppercase tracking-[0.25em] text-gold-500">Details</h2>
-                <dl className="divide-y divide-ink-600/40 text-sm">
-                  {product.specs.map((s) => (
-                    <div key={s.label} className="flex justify-between gap-6 py-2.5">
-                      <dt className="text-mute">{s.label}</dt>
-                      <dd className="text-right text-ivory">{s.value}</dd>
-                    </div>
-                  ))}
-                  {product.sku && (
-                    <div className="flex justify-between gap-6 py-2.5">
-                      <dt className="text-mute">SKU</dt>
-                      <dd className="text-right text-stone tabular-nums">{product.sku}</dd>
-                    </div>
-                  )}
-                </dl>
-              </section>
-            )}
+                  </dl>
+                </section>
+              )}
+            </div>
           </div>
-        </div>
+        </VariantChoiceProvider>
       </div>
 
       <div className="mx-auto mt-6 max-w-site px-4 lg:mt-10 lg:px-12">

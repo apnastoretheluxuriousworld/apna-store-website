@@ -6,7 +6,7 @@ import { CategoryIcon } from "@/components/brand/category-icon";
 import { buttonClass } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
 import { coverOf } from "@/lib/media";
-import { totalStock } from "@/lib/validation/product";
+import { allProductImages, totalStock } from "@/lib/validation/product";
 import { cn } from "@/lib/utils";
 import type { Control } from "react-hook-form";
 import type { ProductOutput } from "@/lib/validation/product";
@@ -31,7 +31,8 @@ export function ProductPreview({
 
   const title = name.trim() || "Product name";
   const subtitle = (description ?? "").split("\n")[0].trim();
-  const image = coverOf(images ?? [])?.url ?? null;
+  // Same cover as the store: the first shared photo, else the first variant's.
+  const image = coverOf(allProductImages({ images: images ?? [], variants: variants ?? [] }))?.url ?? null;
   const hasPrice = Number.isFinite(price);
   const hasCompare = compareAtPrice != null && Number.isFinite(compareAtPrice) && hasPrice && compareAtPrice > price;
   const safeVariants = (variants ?? []).map((v) => ({ stock: Number.isFinite(v.stock) ? v.stock : 0 }));

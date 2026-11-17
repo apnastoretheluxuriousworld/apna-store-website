@@ -6,12 +6,13 @@ import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Control, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/admin/ui";
 import { Field, Switch, inputClass, selectClass, ConfirmDialog, FormActions } from "@/components/admin/form";
 import { GalleryUpload } from "@/components/admin/gallery-upload";
 import {
   LIMITS,
+  allProductImages,
   normalizeAttributes,
   productInputSchema,
   totalStock,
@@ -40,7 +41,8 @@ export type ProductFormValues = {
   attributes: Record<string, string | boolean>;
   customAttributes: { name: string; value: string }[];
   images: { url: string; alt: string }[];
-  variants: { id?: string; label: string; sku: string; priceOverride: number | null; stock: number }[];
+  /** Each variant's own photos (e.g. that colour); the product's `images` are shown for every variant. */
+  variants: { id?: string; label: string; sku: string; priceOverride: number | null; stock: number; images: { url: string; alt: string }[] }[];
 };
 
 type Ctl = Control<ProductFormValues, unknown, ProductOutput>;
@@ -131,7 +133,7 @@ export function ProductForm({
         status: values.status,
         isFeatured: values.isFeatured,
         categoryName: category?.name ?? "",
-        imageUrl: coverOf(values.images)?.url ?? null,
+        imageUrl: coverOf(allProductImages(values))?.url ?? null,
         variantCount: values.variants.length,
         updatedAt: new Date().toISOString(),
       },
@@ -178,7 +180,7 @@ export function ProductForm({
           </Card>
 
           <Card>
-            <SectionTitle title="Photos & videos" />
+            <PhotosTitle control={control} />
             <Controller
               control={control}
               name="images"
@@ -387,6 +389,19 @@ function SectionTitle({ title, note }: { title: string; note?: React.ReactNode }
   );
 }
 
+/** With variants, these photos are the shared ones; each variant's own photos go in its row. */
+function PhotosTitle({ control }: { control: Ctl }) {
+  const variants = useWatch({ control, name: "variants" });
+  return variants.length ? (
+    <SectionTitle
+      title="Shared photos & videos"
+      note="Shown for every variant (box, packaging, lifestyle). Photos of one colour go under that variant below."
+    />
+  ) : (
+    <SectionTitle title="Photos & videos" />
+  );
+}
+
 function ErrorText({ msg }: { msg?: string }) {
   return msg ? <p className="mt-1 text-xs text-red-400">{msg}</p> : null;
 }
@@ -550,6 +565,7 @@ function VariantsCard({
     <Card>
       <SectionTitle
         title="Variants"
+        note="One row per colour (or size). Give a colour its own photos and the product page switches to them when it's picked."
       />
       {variants.fields.length > 0 && (
         <div className="space-y-2">
@@ -571,7 +587,7 @@ function VariantsCard({
                   <input
                     id={`variant-${i}-label`}
                     className={cn(inputClass, "h-10")}
-                    placeholder="e.g. UK 8"
+                    placeholder="e.g. Black or UK 8"
                     aria-label="Variant label"
                     aria-invalid={!!errors?.[i]?.label}
                     {...register(`variants.${i}.label`)}
@@ -622,6 +638,15 @@ function VariantsCard({
                 <div className="flex items-end justify-end">
                   <RemoveButton label="Remove variant" onClick={() => variants.remove(i)} />
                 </div>
+                <div className="col-span-full sm:pb-3">
+                  <Controller
+                    control={control}
+                    name={`variants.${i}.images`}
+                    render={({ field }) => (
+                      <VariantPhotos value={field.value ?? []} onChange={field.onChange} error={errors?.[i]?.images?.message} />
+                    )}
+                  />
+                </div>
               </li>
             ))}
           </ul>
@@ -630,9 +655,36 @@ function VariantsCard({
       <AddButton
         label="Add variant"
         disabled={variants.fields.length >= LIMITS.variants}
-        onClick={() => variants.append({ label: "", sku: "", priceOverride: null, stock: 1 })}
+        onClick={() => variants.append({ label: "", sku: "", priceOverride: null, stock: 1, images: [] })}
       />
     </Card>
+  );
+}
+
+/** A variant's own photos, folded away until opened (most size variants don't need any). */
+function VariantPhotos({
+  value,
+  onChange,
+  error,
+}: {
+  value: { url: string; alt: string }[];
+  onChange: (next: { url: string; alt: string }[]) => void;
+  error?: string;
+}) {
+  const [open, setOpen] = useState(value.length > 0);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 px-0.5 text-xs text-gold-300 hover:underline">
+        <ImagePlus className="size-3.5" /> Add photos for this colour
+      </button>
+    );
+  }
+  return (
+    <div className="rounded-lg border border-dashed border-ink-600/80 p-2">
+      <p className="mb-2 px-0.5 text-[0.6rem] uppercase tracking-[0.16em] text-mute">Photos for this variant</p>
+      <GalleryUpload value={value} onChange={(next) => onChange(next.map((x) => ({ url: x.url, alt: x.alt ?? "" })))} max={LIMITS.images} compact />
+      <ErrorText msg={error} />
+    </div>
   );
 }
 

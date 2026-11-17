@@ -40,9 +40,16 @@ export type StoreProduct = {
   reviewCount: number;
 };
 
-export type StoreVariant = { id: string; label: string; price: number; stockLeft: number | null };
+export type StoreVariant = {
+  id: string;
+  label: string;
+  price: number;
+  stockLeft: number | null;
+  /** First photo of this variant's own (e.g. its colour); null = it has none and uses the product's photos. */
+  image: string | null;
+};
 
-type VariantRow = { id: string; label: string; price: number; stock: number };
+type VariantRow = { id: string; label: string; price: number; stock: number; image: string | null };
 
 export function queryStoreProducts(where?: SQL) {
   return db()
@@ -57,7 +64,7 @@ export function queryStoreProducts(where?: SQL) {
       stock: s.products.stock,
       trackStock: s.products.trackStock,
       image: coverImageSql,
-      variants: sql<VariantRow[]>`coalesce((select json_agg(json_build_object('id', v."id", 'label', v."label", 'price', coalesce(v."price_override", "products"."price"), 'stock', v."stock") order by v."sort_order", v."id") from "product_variants" v where v."product_id" = "products"."id"), '[]'::json)`,
+      variants: sql<VariantRow[]>`coalesce((select json_agg(json_build_object('id', v."id", 'label', v."label", 'price', coalesce(v."price_override", "products"."price"), 'stock', v."stock", 'image', (select i."url" from "product_images" i where i."variant_id" = v."id" and i."url" !~* ${VIDEO_URL_PG_REGEX} order by i."sort_order" limit 1)) order by v."sort_order", v."id") from "product_variants" v where v."product_id" = "products"."id"), '[]'::json)`,
       rating: sql<number | null>`(select round(avg(r."rating")::numeric, 1)::float from "reviews" r where r."product_id" = "products"."id" and r."is_approved")`,
       reviewCount: sql<number>`(select count(*)::int from "reviews" r where r."product_id" = "products"."id" and r."is_approved")`,
     })
@@ -78,7 +85,7 @@ export function toStoreProduct(r: Awaited<ReturnType<typeof queryStoreProducts>>
     image: r.image,
     inStock: !r.trackStock || r.stock > 0,
     stockLeft: r.trackStock ? r.stock : null,
-    variants: r.variants.map((v) => ({ id: v.id, label: v.label, price: v.price, stockLeft: r.trackStock ? v.stock : null })),
+    variants: r.variants.map((v) => ({ id: v.id, label: v.label, price: v.price, stockLeft: r.trackStock ? v.stock : null, image: v.image })),
     rating: r.rating,
     reviewCount: r.reviewCount,
   };
@@ -116,7 +123,8 @@ export async function getFeaturedProducts(limit = 8): Promise<StoreProduct[]> {
 
 /* ───────────── Product page ───────────── */
 
-export type ProductMedia = { type: "image" | "video"; url: string; alt: string };
+/** `variantId` set = shown only while that variant is picked; null = shown for every variant. */
+export type ProductMedia = { type: "image" | "video"; url: string; alt: string; variantId: string | null };
 export type ProductSpec = { label: string; value: string };
 
 export type StoreProductDetail = StoreProduct & {
@@ -159,7 +167,7 @@ export async function getStoreProductDetail(slug: string): Promise<StoreProductD
       .innerJoin(s.categories, eq(s.categories.id, s.products.categoryId))
       .where(eq(s.products.id, row.id)),
     d
-      .select({ url: s.productImages.url, alt: s.productImages.alt })
+      .select({ url: s.productImages.url, alt: s.productImages.alt, variantId: s.productImages.variantId })
       .from(s.productImages)
       .where(eq(s.productImages.productId, row.id))
       .orderBy(asc(s.productImages.sortOrder)),
@@ -182,7 +190,7 @@ export async function getStoreProductDetail(slug: string): Promise<StoreProductD
     description: (row.description ?? "").trim(),
     categoryName: extra.categoryName,
     sku: extra.sku,
-    media: images.map((i) => ({ type: isVideoUrl(i.url) ? "video" : "image", url: i.url, alt: i.alt || row.name })),
+    media: images.map((i) => ({ type: isVideoUrl(i.url) ? "video" : "image", url: i.url, alt: i.alt || row.name, variantId: i.variantId })),
     specs,
   };
 }
@@ -368,7 +376,7 @@ export async function getProductForEdit(id: string) {
   if (!product) return null;
   const [images, variants] = await Promise.all([
     d
-      .select({ url: s.productImages.url, alt: s.productImages.alt })
+      .select({ url: s.productImages.url, alt: s.productImages.alt, variantId: s.productImages.variantId })
       .from(s.productImages)
       .where(eq(s.productImages.productId, id))
       .orderBy(asc(s.productImages.sortOrder)),

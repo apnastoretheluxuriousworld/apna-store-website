@@ -41,6 +41,8 @@ const variantSchema = z.object({
   sku: z.string().trim().max(40).optional().default(""),
   priceOverride: optionalRupees,
   stock: stockCount,
+  /** This variant's own photos (e.g. the black dial). Picking it on the product page shows these. */
+  images: z.array(imageSchema).max(LIMITS.images, `Up to ${LIMITS.images} photos per variant`).default([]),
 });
 
 const customAttributeSchema = z.object({
@@ -74,7 +76,7 @@ export const productInputSchema = z
     if (v.compareAtPrice !== null && v.compareAtPrice <= v.price) {
       ctx.addIssue({ code: "custom", path: ["compareAtPrice"], message: "Must be higher than the price" });
     }
-    if (v.status === "active" && !v.images.some((i) => !isVideoUrl(i.url))) {
+    if (v.status === "active" && !allProductImages(v).some((i) => !isVideoUrl(i.url))) {
       ctx.addIssue({ code: "custom", path: ["images"], message: "Add at least one photo before going live" });
     }
     const labels = new Set<string>();
@@ -90,6 +92,11 @@ export const productInputSchema = z
       names.add(k);
     });
   });
+
+/** Shared photos, then each variant's, in the order they're stored and shown. */
+export function allProductImages<T>(p: { images: T[]; variants: { images?: T[] }[] }): T[] {
+  return [...p.images, ...p.variants.flatMap((v) => v.images ?? [])];
+}
 
 export type ProductInput = z.input<typeof productInputSchema>;
 export type ProductOutput = z.output<typeof productInputSchema>;

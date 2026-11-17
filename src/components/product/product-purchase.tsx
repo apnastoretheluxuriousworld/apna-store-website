@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
@@ -8,11 +9,12 @@ import { Check } from "lucide-react";
 import { WhatsappIcon } from "@/components/brand/social-icons";
 import { addToCart, removeFromCart, useCart } from "@/components/cart/cart-store";
 import { Button } from "@/components/ui/button";
-import type { StoreProductDetail, StoreVariant } from "@/lib/data/products";
+import type { StoreProductDetail } from "@/lib/data/products";
 import { formatPrice } from "@/lib/format";
 import { MAX_QTY_PER_LINE, lineKey } from "@/lib/validation/checkout";
 import { cn } from "@/lib/utils";
 import { prefetchCartQuote } from "@/components/cart/use-cart-quote";
+import { useVariantChoice } from "./variant-choice";
 
 type Props = Pick<StoreProductDetail, "id" | "name" | "price" | "compareAtPrice" | "inStock" | "stockLeft" | "variants">;
 
@@ -28,10 +30,10 @@ export function ProductPurchase({ product, whatsappUrl }: { product: Props; what
     router.prefetch("/checkout");
   }, [router]);
   const hasOptions = product.variants.length > 0;
-  const [variant, setVariant] = useState<StoreVariant | null>(() =>
-    // A single option needs no choosing.
-    product.variants.length === 1 ? product.variants[0] : null,
-  );
+  // Shared with the gallery: picking a colour swaps its photos.
+  const { selected: variant, select: setVariant } = useVariantChoice();
+  // Variants with their own photos are colours: shown as photo swatches.
+  const swatches = product.variants.some((v) => v.image);
   const [needsChoice, setNeedsChoice] = useState(false);
   const [showSticky, setShowSticky] = useState(false);
   // Inline note under the buttons (no toasts for the bag).
@@ -132,7 +134,15 @@ export function ProductPurchase({ product, whatsappUrl }: { product: Props; what
       {hasOptions && (
         <div ref={options} className="mt-6 scroll-mt-28">
           <p className={cn("mb-2.5 text-[0.65rem] uppercase tracking-[0.22em]", needsChoice && !variant ? "text-red-300" : "text-stone")}>
-            {variant ? <>Option · <span className="text-ivory">{variant.label}</span></> : "Choose an option"}
+            {variant ? (
+              <>
+                {swatches ? "Colour" : "Option"} · <span className="text-ivory">{variant.label}</span>
+              </>
+            ) : swatches ? (
+              "Choose a colour"
+            ) : (
+              "Choose an option"
+            )}
           </p>
           <m.div
             className="flex flex-wrap gap-2"
@@ -143,6 +153,39 @@ export function ProductPurchase({ product, whatsappUrl }: { product: Props; what
             {product.variants.map((v) => {
               const out = v.stockLeft !== null && v.stockLeft <= 0;
               const selected = variant?.id === v.id;
+              if (swatches) {
+                // Sold-out colours stay tappable so their photos can still be seen; the button then says Sold out.
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={`${v.label}${out ? " (sold out)" : ""}`}
+                    title={v.label}
+                    onClick={() => setVariant(v)}
+                    className="group/sw flex w-16 flex-col items-center gap-1 lg:w-18"
+                  >
+                    <span
+                      className={cn(
+                        "relative block aspect-square w-full overflow-hidden rounded-lg border bg-ink-950 transition-all",
+                        selected ? "border-gold-400 ring-1 ring-gold-400/60" : "border-ink-600 group-hover/sw:border-gold-500/50",
+                      )}
+                    >
+                      {v.image ? (
+                        <Image src={v.image} alt="" fill sizes="72px" className={cn("object-cover", out && "opacity-40 grayscale")} />
+                      ) : (
+                        <span className="grid size-full place-items-center px-1 text-center text-[0.6rem] text-stone">{v.label}</span>
+                      )}
+                      {out && (
+                        <span className="absolute inset-0 bg-[linear-gradient(to_top_right,transparent_calc(50%-0.5px),rgba(245,240,230,0.5)_50%,transparent_calc(50%+0.5px))]" />
+                      )}
+                    </span>
+                    <span className={cn("w-full truncate text-center text-[0.65rem]", selected ? "text-gold-200" : "text-stone")}>
+                      {variantPrices.size > 1 ? formatPrice(v.price) : v.label}
+                    </span>
+                  </button>
+                );
+              }
               return (
                 <button
                   key={v.id}
@@ -177,9 +220,13 @@ export function ProductPurchase({ product, whatsappUrl }: { product: Props; what
           </Button>
         ) : (
           <>
+            {/* Buy now is the main action; Add to cart sits under it. */}
+            <Button variant="gold" size="lg" onClick={onBuyNow}>
+              Buy now
+            </Button>
             <Button
               size="lg"
-              variant={inBag ? "outline" : "gold"}
+              variant="outline"
               onClick={onAdd}
               aria-label={inBag ? `${product.name} is in your cart — tap to remove` : undefined}
               title={inBag ? "In your cart — tap to remove" : undefined}
@@ -192,9 +239,6 @@ export function ProductPurchase({ product, whatsappUrl }: { product: Props; what
               ) : (
                 "Add to cart"
               )}
-            </Button>
-            <Button variant="outline" size="lg" onClick={onBuyNow}>
-              Buy now
             </Button>
           </>
         )}
@@ -263,7 +307,7 @@ export function ProductPurchase({ product, whatsappUrl }: { product: Props; what
                     <Check className="size-4" /> Added
                   </>
                 ) : hasOptions && !variant ? (
-                  "Choose option"
+                  swatches ? "Choose colour" : "Choose option"
                 ) : (
                   "Add to cart"
                 )}

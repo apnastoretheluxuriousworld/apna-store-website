@@ -47,13 +47,14 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
             Object.entries(p.attributes).map(([k, v]) => [k, typeof v === "boolean" ? v : String(v)]),
           ),
           customAttributes: p.customAttributes,
-          images: images.map((i) => ({ url: i.url, alt: i.alt ?? "" })),
+          images: images.filter((i) => !i.variantId).map((i) => ({ url: i.url, alt: i.alt ?? "" })),
           variants: variants.map((v) => ({
             id: v.id,
             label: v.label,
             sku: v.sku ?? "",
             priceOverride: v.priceOverride,
             stock: v.stock,
+            images: images.filter((i) => i.variantId === v.id).map((i) => ({ url: i.url, alt: i.alt ?? "" })),
           })),
         }}
       />

@@ -1,0 +1,3 @@
+ALTER TABLE "product_images" ADD COLUMN "variant_id" uuid;--> statement-breakpoint
+ALTER TABLE "product_images" ADD CONSTRAINT "product_images_variant_id_product_variants_id_fk" FOREIGN KEY ("variant_id") REFERENCES "public"."product_variants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "product_images_variant_id_index" ON "product_images" USING btree ("variant_id");

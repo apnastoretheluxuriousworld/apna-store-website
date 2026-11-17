@@ -135,6 +135,11 @@ export function VariantSheet({
                       onClick={() => onPick(v)}
                       className="flex min-h-14 w-full flex-col items-center justify-center rounded-lg border border-ink-600 px-2 py-2 text-center transition-colors hover:border-gold-500/60 hover:bg-gold-500/5 disabled:cursor-not-allowed disabled:opacity-40"
                     >
+                      {v.image && (
+                        <span className="relative mb-1.5 block aspect-square w-14 overflow-hidden rounded-md bg-ink-950">
+                          <Image src={v.image} alt="" fill sizes="56px" className="object-cover" />
+                        </span>
+                      )}
                       <span className={cn("text-sm text-ivory", soldOut && "line-through")}>{v.label}</span>
                       <span className="text-[0.68rem] text-stone">{soldOut ? "Sold out" : formatPrice(v.price)}</span>
                     </button>

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db, schema as s, type Database } from "@/lib/db";
 import { VIDEO_URL_PG_REGEX } from "@/lib/media";
@@ -104,7 +104,13 @@ async function loadCatalog(productIds: string[], opts: { tx?: Tx; lock?: boolean
     .where(inArray(s.products.id, productIds))
     .orderBy(asc(s.products.id));
   const variantQuery = d
-    .select()
+    .select({
+      ...getTableColumns(s.productVariants),
+      // The variant's own photo (its colour), shown in the bag and saved on the order.
+      image: sql<
+        string | null
+      >`(select i."url" from "product_images" i where i."variant_id" = "product_variants"."id" and i."url" !~* ${VIDEO_URL_PG_REGEX} order by i."sort_order" limit 1)`,
+    })
     .from(s.productVariants)
     .where(inArray(s.productVariants.productId, productIds))
     .orderBy(asc(s.productVariants.id));
@@ -130,7 +136,7 @@ function priceItem(item: CartItem, { products, variants }: Catalog): CartLine {
     name: p?.name ?? "Unavailable item",
     variantLabel: v?.label ?? null,
     categorySlug: p?.categorySlug ?? "",
-    image: p?.image ?? null,
+    image: v?.image ?? p?.image ?? null,
     unitPrice: v?.priceOverride ?? p?.price ?? 0,
     compareAtPrice: v?.priceOverride != null ? null : (p?.compareAtPrice ?? null),
     quantity: item.qty,
