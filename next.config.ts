@@ -57,7 +57,13 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: mediaPatterns(),
-    formats: ["image/avif", "image/webp"],
+    /*
+     * Serve images as-is instead of through Vercel's image optimizer. The free
+     * plan's optimization quota ran out and every product photo returned 402.
+     * Photos are already resized to 1600px WebP in the browser at upload
+     * (lib/upload-client.ts), so the optimizer added little.
+     */
+    unoptimized: true,
   },
   // Dev only: let phones on the same Wi-Fi load the dev server by LAN IP
   // (e.g. http://10.20.210.140:3000). Without this Next blocks dev scripts,
